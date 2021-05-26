@@ -7,7 +7,7 @@
 * CUDA: CUDA capability >= 5.2 (if no CUDA is found, MegEngine will use CPU as default device instead)
 
 ## Using package management 
-Install by following command
+Install by the following command
 
     python3 -m pip install megengine
 
