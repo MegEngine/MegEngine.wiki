@@ -1,3 +1,15 @@
+> By [enable DTR feature](https://megengine.org.cn/doc/stable/en/user-guide/dtr.html) in MegEngine, it's possible to train 3x larger models on the same GPU cards without change any code. DTR tradeoff computation for more GPU memory by dropping some activations when memory is not enough. Those dropped activations will get recomputed when needed, DTR will pick the most proper tensor to drop so that the training speed is only slightly slower due to recomputation.
+
+```python3
+import megengine as mge
+
+mge.dtr.eviction_threshold = "5GB"
+mge.dtr.enable()
+
+# Your model code here
+```
+---
+
 In recent years, machine learning researchers have achieved remarkable results by increasing the number of parameters of their models. Excited as we all certainly feel when the research takes meaningful steps forward like this, many of us become concerned about the extravagant growth of "the number of parameters". As we all know, the number of parameters of SOTA models has increased approximately several hundredfold, even a thousandfold since ResNet came out in 2015, while the memory size of a GPU has barely increased. It means that to train large models nowadays, one has little choice but to use an enormous number of GPU cards. As a consequence, many research works probably rely on their financial status more than they ever did to proceed. As the developers of the machine learning framework MegEngine, we approach the problem of large model training not only through workload distribution across multiple nodes but also from a GPU-economical perspective, working on memory optimization techniques to get the most out of a single GPU.
 
 There are some methods of GPU memory optimization that are well studied and exploited in the realm of static computational graph:
@@ -49,7 +61,11 @@ To sum it up, there are two types of GPU memory optimization strategies left for
 
 An experiment is carried out to find out which of the two optimizing strategies is more worthwhile.
 
-![](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/DTR%20docs%20image/dtr-5.png)
+| Operator    | Memory Usage | Time cost of computing | Time cost of swapping |
+|-------------|--------------|------------------------|-----------------------|
+| Convolution | 612.5MB      | 3.71ms                 | 199.38ms              |
+| BatchNorm   | 153.1MB      | 1.42ms                 | 49.85ms               |
+| ReLU        | 153.1MB      | 0.81ms                 | 49.85ms               |
 
 In the figure above, we choose to analyze three intermediate tensors in ResNet-50, which are the output of a Convolution, a BatchNorm, and a ReLU operator respectively. For each tensor, we list the memory space used for storing and then compare the time cost of calculating and that of swapping. Interestingly, we find that the time of swapping is generally larger than the time of computing by two orders of magnitude for each tensor. This is because the speed of data exchanging between the CPU and GPU is bound by the low efficiency of PCIe (for example, when eight 2080Ti graphics cards are trained at the same time, the observed memory bandwidth of each card is only about 3GB/s). In comparison, the speed of calculating these tensors is negligible because of the advanced parallel computing hardware. Therefore, it should be a better strategy to trade computation for GPU memory space.
 
