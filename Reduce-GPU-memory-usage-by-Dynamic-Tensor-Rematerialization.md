@@ -1,4 +1,4 @@
-> By [enable DTR feature](https://megengine.org.cn/doc/stable/en/user-guide/dtr.html) in MegEngine, it's possible to train 3x larger models on the same GPU cards without change any code. DTR tradeoff computation for more GPU memory by dropping some activations when memory is not enough. Those dropped activations will get recomputed when needed, DTR will pick the most proper tensor to drop so that the training speed is only slightly slower due to recomputation.
+> By [enabling DTR feature](https://megengine.org.cn/doc/stable/en/user-guide/dtr.html) in MegEngine, it's possible to train 3x larger models on the same GPU cards without changing any code. DTR tradeoffs computation for more GPU memory by dropping some activations when memory is not enough, and the dropped activations will get recomputed when needed. DTR will pick the most proper tensor to drop so that the training speed is only slightly slower due to recomputation.
 
 ```python3
 import megengine as mge
