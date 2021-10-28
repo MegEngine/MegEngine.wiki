@@ -155,7 +155,7 @@ After all the maintenance as above is done, the **tensorInfo** corresponding to 
 
 The following figure shows the comparison of training time and maximum batch supported between the implementation of DTR in MegEngine and that of the original paper in PyTorch on a network of ResNet1202. The GPU card we use has a comparably similar memory capacity as the one used in the original paper but is a little more advanced in overall hardware specifications. From the data, we can see that MegEngine trains slightly faster than PyTorch at the same batch number. In the aspect of GPU memory management, MegEngine exceeds PyTorch by supporting a maximum batch size of 300 on 11G GPU memory, while PyTorch only supports a batch size of 140 in the DTR paper. 
 
-![](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/DTR%20docs%20image/dtr-13.png)
+![](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/DTR%20docs%20image/dtr-20.png)
 
 The next comparison is between different GPU memory optimizations within MegEngine. We select ResNet-50 and ShuffleNet as the candidate network for the experiment. The **baseline** is the result without any memory optimization in the dynamic computational graph mode. It can be seen that the maximum batch size of DTR is larger than that of sublinear optimization in static computational graph. The training time of DTR is the same as that of sublinear when using the same batch size.
 
