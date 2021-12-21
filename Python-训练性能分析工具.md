@@ -5,8 +5,10 @@
 
 ## 如何使用
 
-输入: 需要一个 MegEngine 的训练程序(称之为 train.py，其中包含一个典型的 MegEngine 训练过程)
+输入: 需要一个 MegEngine 的训练程序(称之为 train.py，其中包含一个典型的 MegEngine 训练过程)。
 
 输出: 一些记录 profile 过程的 json 文件，默认在 profile 子目录下，可用 https://ui.perfetto.dev/ 进行加载并且可视化
 
 执行命令: `python3 -m megengine.tools.profiler train.py`
+
+可视化：
