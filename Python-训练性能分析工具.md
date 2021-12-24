@@ -1,6 +1,6 @@
 ## 简介
 
-对给定的训练程序，记录训练过程并以通用格式存储，可在浏览器上可视化。
+对给定的训练程序，记录训练过程并以通用格式存储，可在浏览器上可视化。查看工具见[这里](https://github.com/MegEngine/MegEngine/blob/master/imperative/python/megengine/tools/profiler.py)。
 
 
 ## 如何使用
