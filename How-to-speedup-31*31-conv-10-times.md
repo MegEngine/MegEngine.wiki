@@ -41,7 +41,7 @@ Nowadays, we have explored a lot of optimization techniques for dense convolutio
 
 let's analyze it in the context of the Roofline model. In this article, we choose a NVIDIA 2080Ti GPU as the computing device, which has a measured L2 cache bandwidth of 2.16TB/s and a theoretical peak performance of 4352 FFMA Cores * 1.545 GHZ * 2 = 13.447 TFLOPS. We assume that the output data for each thread in CUDA is accumulated in registers and that the L1 cache hits 100%. We also ignore the process of writing back to the output. Since the design of modern computing devices is capable enough to support many time-consuming access operations concurrently in the actual convolutional computation, we also assume that the L2 cache hits 100% and that the maximum bandwidth of the L2 cache is reached. The input shape of the convolution used in this article is `(n, ic, ih, iw)`. The kernel is `(oc, ic, kh, kw)`, and the output is `(n, oc, oh, ow)`.
 
-im2col/implicit GEMM are most classical optimization methods for dense convolution, you may checkout our previous artical about [implement convolution with TensorCore in MegEngine](https://zhuanlan.zhihu.com/p/372973726). After the im2col transformation, we converted the convolution into a matrix multiplication problem, where $$M = \mathit{oc}$$, $N = n \times \mathit{oh} \times \mathit{ow}$, $K = \mathit{ic} \times \mathit{kh} \times \mathit{ kw}$, as shown in the following figure.
+im2col/implicit GEMM are most classical optimization methods for dense convolution, you may checkout our previous artical about [implement convolution with TensorCore in MegEngine](https://zhuanlan.zhihu.com/p/372973726). After the im2col transformation, we converted the convolution into a matrix multiplication problem, where _𝑀=oc_, _𝑁=𝑛×oh×ow_, _𝐾=ic×kh×kw_, as shown in the following figure.
 
 ![图 3.png](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/3.png)
 
@@ -49,15 +49,15 @@ Matrix multiplication has been optimized really well in computing libraries such
 
 In order to take advantage of the hardware architecture, we normally divide the calculation of the matrix multiplication into blocks, so that multi-level storage can work at full capability to get the maximum memory access bandwidth.
 
-As shown in the figure below, given each Thread Block in CUDA processes the output of $\mathit{BM}\times\mathit{BN}$
+As shown in the figure below, given each Thread Block in CUDA processes the output of _BM×BN_
 
-* kernel block size is $\mathit{BM}\times\mathit{BK}$
-* input block size is $\mathit{BK}\times\mathit{BN}$
-* So, The number of computation is $\mathit{BM}\times\mathit{BN}\times\mathit{BK}\times2$
-* The memory access is $(\mathit{BM}\times\mathit{BK}+\mathit{BN}\times\mathit{BK})\times4$
-* The computation density is $\frac{\mathit{BM}\times\mathit{BN}\times2}{(\mathit{BM}+\mathit{BN})\times4}$
+* kernel block size is _BM×BK_
+* input block size is _BK×BN_
+* So, The number of computation is _BM×BN×BK×2_
+* The memory access is (_BM×BK+BN×BK)×4_
+* The computation density is _BM×BN×2/(BM+BN)×4_
 
-According to the description of Roofline model, the IM of the device is calculated as $\mathit{IM} = \frac{\mathit{TP}}{B} = \frac{13.447}{2.16} = 6.225 \text{ FLOPs/byte}$. To reach the theoretical peak of the device, we just need to ensure that the computational density is greater than IM. Suppose $\mathit{BM}=32$, $\mathit{BN}=32$, then the computational density will reach $8 \text{ FLOPs/byte}$, which is obviously greater than IM. Apparently, this application falls into the Compute Bound region, which means there is no room for performance optimization. We can definitly get the  old conclusion from VGG era: "as the kernel size grows, time usage increases squarely".
+According to the description of Roofline model, the IM of the device is calculated as _IM=TP/𝐵=13.447/2.16=6.225 FLOPs/byte_. To reach the theoretical peak of the device, we just need to ensure that the computational density is greater than IM. Suppose _BM=32_, _BN=32_, then the computational density will reach 8 FLOPs/byte, which is obviously greater than IM. Apparently, this application falls into the Compute Bound region, which means there is no room for performance optimization. We can definitly get the old conclusion from VGG era: “as the kernel size grows, time usage increases squarely”.
 
 ![图 4.png](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/4.png)
 
@@ -71,19 +71,19 @@ First, let's analyze depthwise convolution by im2col/implicit GEMM method. Since
 
 ![图 5.png](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/5.png)
 
-Let's keep same chunk size with the dense one, the GEMV of each batch is shown in the figure below. The computational density at this point is $\frac{\mathit{BN}\times2}{(1+BN)\times4} = \frac{\mathit{BN}}{2\times\mathit{BN}+2}$. Given $\mathit{BN}= 1$, the maximum computational density is $0.25 \text{ FLOPs/byte}$, which is far less than the $\mathit{IM}$ 6.225. It means we are in memory-bound zone now. Although there're some ways to make GEMV faster, the layout of "vector x matrix" is destined to be memory-bound application.
+Let’s keep same chunk size with the dense one, the GEMV of each batch is shown in the figure below. The computational density at this point is _BN×2/(1+𝐵𝑁)×4=BN/(2×BN+2)_. Given _BN=1_, the maximum computational density is 0.25 FLOPs/byte, which is far less than the _IM 6.225_. It means we are in memory-bound zone now. Although there’re some ways to make GEMV faster, the layout of “vector x matrix” is destined to be memory-bound application.
 
 ![图 6.png](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/6.png)
 
 Next, we will analyze Direct method. For example, we make all 32 threads of a warp compute the output of `oh*ow`, with a kernel size of `kh * kw`:
 
-* Number of floating-point operations = $\mathit{oh}\times\mathit{ow}\times\mathit{kh}\mathit{kw}\times 2 \text{ FLOPs}$
-* Number of memory access = $(\mathit{kh}\times\mathit{kw} + (\mathit{oh}+\mathit{kh}-1)\times(\mathit{ow}+\mathit{kw}-1)) \times 4\text{ bytes}$
-    * kernel size: $\mathit{kh}\times\mathit{kw}$
-    * input size: $(\mathit{oh}+\mathit{kh}-1)\times(\mathit{ow}+\mathit{kw}-1)$
-* Computational density = $\frac{\mathit{oh}\times\mathit{ow}\times\mathit{kh}\times\mathit{kw}\times2}{(\mathit{kh}\times\mathit{kw}+(\mathit{oh}+\mathit{kh}-1)\times(\mathit{ow}+\mathit{kw}-1))\times4}$
+* Number of floating-point operations = _oh×ow×khkw×2 FLOPs_
+* Number of memory access = (_kh×kw+(oh+kh−1)×(ow+kw−1))×4 bytes_
+    * kernel size: _kh×kw_
+    * input size: _(oh+kh−1)×(ow+kw−1)_
+* Computational density = _(oh×ow×kh×kw×2）/{(kh×kw+(oh+kh−1)×(ow+kw−1))×4}_
 
-Let's walk a little further on this example. Let's each thread compute 4 outputs, then one warp can compute 4x32 outputs when the kernel size is 3x3. Accordingly, the computational density is $\frac{4\times32\times3\times3\times2}{(3\times3+6\times34)\times4} = 2.7\text{ FLOPs/byte}$. The maximum performance is `2.16*2.7 = 5.84 TFLOPS`, which is far from the theoretical peak of `13.447 TFLOPS`. An idea is that we could increase the number of output computed by each warp, to increase the computational density. However, the workload of each warp cannot be increased indefinitely due to the output size of the convolution itself and the limited computational resources such as the register file in each stream multi-processor.
+Let’s walk a little further on this example. Let’s each thread compute 4 outputs, then one warp can compute 4x32 outputs when the kernel size is 3x3. Accordingly, the computational density is _(4×32×3×3×2)/(3×3+6×34)×4=2.7 FLOPs/byte_. The maximum performance is `2.16*2.7 = 5.84 TFLOPS`, which is far from the theoretical peak of `13.447 TFLOPS`. An idea is that we could increase the number of output computed by each warp, to increase the computational density. However, the workload of each warp cannot be increased indefinitely due to the output size of the convolution itself and the limited computational resources such as the register file in each stream multi-processor.
 
 To wrap up our findings in both im2col and direct method: depthwise convolution, unlike dense convolution, is basically a Memory Bound operation. Increasing kernel size doesn't change the amount of memory access a lot, the time of computing should remain the same until it reach compute bound state. **Under proper optimization, it should be almost free to increase kernel size of depthwise conv.**
 
