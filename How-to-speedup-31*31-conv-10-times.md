@@ -81,7 +81,7 @@ Next, we will analyze Direct method. For example, we make all 32 threads of a wa
 * Number of memory access = (_kh×kw+(oh+kh−1)×(ow+kw−1))×4 bytes_
     * kernel size: _kh×kw_
     * input size: _(oh+kh−1)×(ow+kw−1)_
-* Computational density = _(oh×ow×kh×kw×2）/{(kh×kw+(oh+kh−1)×(ow+kw−1))×4}_
+* Computational density = _(oh×ow×kh×kw×2)/{(kh×kw+(oh+kh−1)×(ow+kw−1))×4}_
 
 Let’s walk a little further on this example. Let’s each thread compute 4 outputs, then one warp can compute 4x32 outputs when the kernel size is 3x3. Accordingly, the computational density is _(4×32×3×3×2)/(3×3+6×34)×4=2.7 FLOPs/byte_. The maximum performance is `2.16*2.7 = 5.84 TFLOPS`, which is far from the theoretical peak of `13.447 TFLOPS`. An idea is that we could increase the number of output computed by each warp, to increase the computational density. However, the workload of each warp cannot be increased indefinitely due to the output size of the convolution itself and the limited computational resources such as the register file in each stream multi-processor.
 
