@@ -11,7 +11,7 @@ As illustrated in the figure below, convolving channel-by-channel (a.k.a. depthw
 
 
 
-![图 1](http://s3-x.mcd.megvii-inc.com/mcd-codimd/uploads/upload_b442ecc610338bb4c2d63962d67377a6.png)
+![图 1](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/1.png)
 
 
 But sadly, under the same FLOPs limit, researchers found their neural network with the large，depthwise convlution, runs significantly slower than the old-school one.
@@ -25,7 +25,7 @@ However, **We, MegEngine Teams, found that with proper optimization, depthwise c
 To answer this question, we need to introduce the Roofline model as the background. As shown in the figure below, Roofline model tries to estimate how fast an application can run on a given computing device, by showing inherent hardware limitations, the potential benefit, and the priority of optimizations. 
 
 
-![图 2](http://s3-x.mcd.megvii-inc.com/mcd-codimd/uploads/upload_8dd2f57e416f52743b2389433a36c917.png)
+![图 2]https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/2.png)
 
 
 - **Theoretical Peak `TP`** : the upper bound of performance of a computing device. Specifically, it refers to the maximum number of floating-point operations per second that a computing device can perform, measured in the unit of FLOPS.
@@ -47,7 +47,7 @@ let's analyze it in the context of the Roofline model. In this article, we choos
 
 im2col/implicit GEMM are most classical optimization methods for dense convolution, you may checkout our previous artical about [implement convolution with TensorCore in MegEngine](https://zhuanlan.zhihu.com/p/372973726). After the im2col transformation, we converted the convolution into a matrix multiplication problem, where $M = \mathit{oc}$, $N = n \times \mathit{oh} \times \mathit{ow}$, $K = \mathit{ic} \times \mathit{kh} \times \mathit{ kw}$, as shown in the following figure.
 
-![图 3.png](https://data.megengine.org.cn/engine-website/assets/images/large-kernel/3.png)
+![图 3.png](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/3.png)
 
 Matrix multiplication has been optimized really well in computing libraries such as cuBLAS. The performance is close to the theoretical peak of the device especially when matrix is large enough. We hereby give a brief analysis on the performance using the Roofline model.
 
@@ -63,7 +63,7 @@ As shown in the figure below, given each Thread Block in CUDA processes the outp
 
 According to the description of Roofline model, the IM of the device is calculated as $\mathit{IM} = \frac{\mathit{TP}}{B} = \frac{13.447}{2.16} = 6.225 \text{ FLOPs/byte}$. To reach the theoretical peak of the device, we just need to ensure that the computational density is greater than IM. Suppose $\mathit{BM}=32$, $\mathit{BN}=32$, then the computational density will reach $8 \text{ FLOPs/byte}$, which is obviously greater than IM. Apparently, this application falls into the Compute Bound region, which means there is no room for performance optimization. We can definitly get the  old conclusion from VGG era: "as the kernel size grows, time usage increases squarely".
 
-![图 4.png](https://data.megengine.org.cn/engine-website/assets/images/large-kernel/4.png)
+![图 4.png](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/4.png)
 
 ### Depthwise conv: Not a same case
 
@@ -73,11 +73,11 @@ The number of computation grows squarely as kernel size grows, no matter dense o
 
 First, let's analyze depthwise convolution by im2col/implicit GEMM method. Since depthwise conv calculates channel-by-channel, it can be viewed as a group of single-channel convolutions, channel number equals to the group size. After the im2col transformation, we will get a Batched GEMV, for each batch as shown in the figure below.
 
-![图 5.png](https://data.megengine.org.cn/engine-website/assets/images/large-kernel/5.png)
+![图 5.png](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/5.png)
 
 Let's keep same chunk size with the dense one, the GEMV of each batch is shown in the figure below. The computational density at this point is $\frac{\mathit{BN}\times2}{(1+BN)\times4} = \frac{\mathit{BN}}{2\times\mathit{BN}+2}$. Given $\mathit{BN}= 1$, the maximum computational density is $0.25 \text{ FLOPs/byte}$, which is far less than the $\mathit{IM}$ 6.225. It means we are in memory-bound zone now. Although there're some ways to make GEMV faster, the layout of "vector x matrix" is destined to be memory-bound application.
 
-![图 6.png](https://data.megengine.org.cn/engine-website/assets/images/large-kernel/6.png)
+![图 6.png](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/6.png)
 
 Next, we will analyze Direct method. For example, we make all 32 threads of a warp compute the output of `oh*ow`, with a kernel size of `kh * kw`:
 
@@ -101,14 +101,14 @@ The setting for this profiling
 * device: 2080Ti
 
 
-![](http://s3-x.mcd.megvii-inc.com/mcd-codimd/uploads/upload_0ebab00d5443288e96afe8ec8f95d211.png)
+![](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/7.png)
 
 
 
 That's why MegEngine do intensive optimization on large-kernel depthwise conv, the computation time remain the same during the kernel size increasing as predicted by theory. Comparing to PyTorch, the training time usage is only 10% when using [MegEngine](http://github.com/megengine/megengine).
 
 
-![](http://s3-x.mcd.megvii-inc.com/mcd-codimd/uploads/upload_d66f30b515f17899c86c199e77a0e074.png)
+![](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/8.png)
 
 
 Install MegEngine and try it right now!
