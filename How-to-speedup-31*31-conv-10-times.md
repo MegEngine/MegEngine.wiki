@@ -1,5 +1,3 @@
-# How to speedup 31*31 conv 10 times
-
 ## Why using convolution with such a large kernel size?
 
 Vision Transformer (ViT), since proposed in 2021, has become a promising research topic in the realm of deep learning in computer vision.  As the study of ViT goes deeper, some researchers are enlightened by the large receptive field of ViT. If it is the large receptive field that leads to the effectiveness of ViT, the same concept could be borrowed onto the CNN structure, by simply making the convolutional network with a larger receptive field. According to the effective receptive field (ERF) theory, the ERF size is proportional to the kernel size and the square root of the model depth. This means that achieving a large ERF by stacking layers is not as effective as increasing the convolutional kernel size. Therefore, researchers propose a new CNN structure ([paper link](https://arxiv.org/abs/2203.06717)) featuring large convolutional kernels. This network achieves comparable or superior accuracy against ViT and its variations on ImageNet and on some object-detection, segmentation challenges. "Large-kernel CNNs can outperform the small-kernel ones." This could potentially bring a sea change to the evolution path of the CNNs.
@@ -43,9 +41,9 @@ Nowadays, we have explored a lot of optimization techniques for dense convolutio
 
 let's analyze it in the context of the Roofline model. In this article, we choose a NVIDIA 2080Ti GPU as the computing device, which has a measured L2 cache bandwidth of 2.16TB/s and a theoretical peak performance of 4352 FFMA Cores * 1.545 GHZ * 2 = 13.447 TFLOPS. We assume that the output data for each thread in CUDA is accumulated in registers and that the L1 cache hits 100%. We also ignore the process of writing back to the output. Since the design of modern computing devices is capable enough to support many time-consuming access operations concurrently in the actual convolutional computation, we also assume that the L2 cache hits 100% and that the maximum bandwidth of the L2 cache is reached. The input shape of the convolution used in this article is `(n, ic, ih, iw)`. The kernel is `(oc, ic, kh, kw)`, and the output is `(n, oc, oh, ow)`.
 
-im2col/implicit GEMM are most classical optimization methods for dense convolution, you may checkout our previous artical about [implement convolution with TensorCore in MegEngine](https://zhuanlan.zhihu.com/p/372973726). After the im2col transformation, we converted the convolution into a matrix multiplication problem, where $M = \mathit{oc}$, $N = n \times \mathit{oh} \times \mathit{ow}$, $K = \mathit{ic} \times \mathit{kh} \times \mathit{ kw}$, as shown in the following figure.
+im2col/implicit GEMM are most classical optimization methods for dense convolution, you may checkout our previous artical about [implement convolution with TensorCore in MegEngine](https://zhuanlan.zhihu.com/p/372973726). After the im2col transformation, we converted the convolution into a matrix multiplication problem, where $$M = \mathit{oc}$$, $N = n \times \mathit{oh} \times \mathit{ow}$, $K = \mathit{ic} \times \mathit{kh} \times \mathit{ kw}$, as shown in the following figure.
 
-![图 3.png](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/3.png)
+![图 3.png](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/3.png)
 
 Matrix multiplication has been optimized really well in computing libraries such as cuBLAS. The performance is close to the theoretical peak of the device especially when matrix is large enough. We hereby give a brief analysis on the performance using the Roofline model.
 
@@ -61,7 +59,7 @@ As shown in the figure below, given each Thread Block in CUDA processes the outp
 
 According to the description of Roofline model, the IM of the device is calculated as $\mathit{IM} = \frac{\mathit{TP}}{B} = \frac{13.447}{2.16} = 6.225 \text{ FLOPs/byte}$. To reach the theoretical peak of the device, we just need to ensure that the computational density is greater than IM. Suppose $\mathit{BM}=32$, $\mathit{BN}=32$, then the computational density will reach $8 \text{ FLOPs/byte}$, which is obviously greater than IM. Apparently, this application falls into the Compute Bound region, which means there is no room for performance optimization. We can definitly get the  old conclusion from VGG era: "as the kernel size grows, time usage increases squarely".
 
-![图 4.png](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/4.png)
+![图 4.png](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/4.png)
 
 ### Depthwise conv: Not a same case
 
@@ -71,11 +69,11 @@ The number of computation grows squarely as kernel size grows, no matter dense o
 
 First, let's analyze depthwise convolution by im2col/implicit GEMM method. Since depthwise conv calculates channel-by-channel, it can be viewed as a group of single-channel convolutions, channel number equals to the group size. After the im2col transformation, we will get a Batched GEMV, for each batch as shown in the figure below.
 
-![图 5.png](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/5.png)
+![图 5.png](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/5.png)
 
 Let's keep same chunk size with the dense one, the GEMV of each batch is shown in the figure below. The computational density at this point is $\frac{\mathit{BN}\times2}{(1+BN)\times4} = \frac{\mathit{BN}}{2\times\mathit{BN}+2}$. Given $\mathit{BN}= 1$, the maximum computational density is $0.25 \text{ FLOPs/byte}$, which is far less than the $\mathit{IM}$ 6.225. It means we are in memory-bound zone now. Although there're some ways to make GEMV faster, the layout of "vector x matrix" is destined to be memory-bound application.
 
-![图 6.png](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/6.png)
+![图 6.png](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/6.png)
 
 Next, we will analyze Direct method. For example, we make all 32 threads of a warp compute the output of `oh*ow`, with a kernel size of `kh * kw`:
 
@@ -99,14 +97,14 @@ The setting for this profiling
 * device: 2080Ti
 
 
-![](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/7.png)
+![](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/7.png)
 
 
 
 That's why MegEngine do intensive optimization on large-kernel depthwise conv, the computation time remain the same during the kernel size increasing as predicted by theory. Comparing to PyTorch, the training time usage is only 10% when using [MegEngine](http://github.com/megengine/megengine).
 
 
-![](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/8.png)
+![](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/8.png)
 
 
 Install MegEngine and try it right now!
