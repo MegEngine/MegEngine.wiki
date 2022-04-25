@@ -10,9 +10,7 @@ The most common convolutional kernel sizes in CNNs are 3x3, 5x5, 7x7. In this ar
 As illustrated in the figure below, convolving channel-by-channel (a.k.a. depthwise convolution) can reduce the FLOPs and the number of parameters to 1/(number of input channels) of the ones of dense convolution. That's why most researchers design the large-kernel convolutions as depthwise convolutions to obtain the benefits of the large-kernel convolutions without having an enormous increase of the parameters and FLOPs. 
 
 
-
-![图 1](https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/1.png)
-
+![](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/1.png)
 
 But sadly, under the same FLOPs limit, researchers found their neural network with the large，depthwise convlution, runs significantly slower than the old-school one.
 
@@ -25,7 +23,7 @@ However, **We, MegEngine Teams, found that with proper optimization, depthwise c
 To answer this question, we need to introduce the Roofline model as the background. As shown in the figure below, Roofline model tries to estimate how fast an application can run on a given computing device, by showing inherent hardware limitations, the potential benefit, and the priority of optimizations. 
 
 
-![图 2]https://github.com/MegEngine/Resource/tree/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/2.png)
+![图 2](https://github.com/MegEngine/Resource/blob/master/MegEngine%20Meetup/31_31%20conv%20docs%20images/2.png)
 
 
 - **Theoretical Peak `TP`** : the upper bound of performance of a computing device. Specifically, it refers to the maximum number of floating-point operations per second that a computing device can perform, measured in the unit of FLOPS.
